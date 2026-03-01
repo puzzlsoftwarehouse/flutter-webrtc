@@ -282,6 +282,9 @@ void rnn_pitch_search(const opus_val16 *x_lp, opus_val16 *y,
 {
    int i, j;
    int lag;
+   int half_max_pitch;
+   int quarter_len;
+   int quarter_lag;
    int best_pitch[2]={0,0};
 #ifdef FIXED_POINT
    opus_val32 maxcorr;
@@ -289,30 +292,43 @@ void rnn_pitch_search(const opus_val16 *x_lp, opus_val16 *y,
    int shift=0;
 #endif
    int offset;
+   opus_val16 *x_lp4;
+   opus_val16 *y_lp4;
+   opus_val32 *xcorr;
 
    celt_assert(len>0);
    celt_assert(max_pitch>0);
    lag = len+max_pitch;
+   quarter_len = len>>2;
+   quarter_lag = lag>>2;
+   half_max_pitch = max_pitch>>1;
 
-   opus_val16 x_lp4[len>>2];
-   opus_val16 y_lp4[lag>>2];
-   opus_val32 xcorr[max_pitch>>1];
+   x_lp4 = (opus_val16 *)rnnoise_alloc((size_t)quarter_len * sizeof(opus_val16));
+   y_lp4 = (opus_val16 *)rnnoise_alloc((size_t)quarter_lag * sizeof(opus_val16));
+   xcorr = (opus_val32 *)rnnoise_alloc((size_t)half_max_pitch * sizeof(opus_val32));
+   if (x_lp4 == NULL || y_lp4 == NULL || xcorr == NULL) {
+      if (x_lp4 != NULL) rnnoise_free(x_lp4);
+      if (y_lp4 != NULL) rnnoise_free(y_lp4);
+      if (xcorr != NULL) rnnoise_free(xcorr);
+      *pitch = 0;
+      return;
+   }
 
    /* Downsample by 2 again */
-   for (j=0;j<len>>2;j++)
+   for (j=0;j<quarter_len;j++)
       x_lp4[j] = x_lp[2*j];
-   for (j=0;j<lag>>2;j++)
+   for (j=0;j<quarter_lag;j++)
       y_lp4[j] = y[2*j];
 
 #ifdef FIXED_POINT
-   xmax = celt_maxabs16(x_lp4, len>>2);
-   ymax = celt_maxabs16(y_lp4, lag>>2);
+   xmax = celt_maxabs16(x_lp4, quarter_len);
+   ymax = celt_maxabs16(y_lp4, quarter_lag);
    shift = celt_ilog2(MAX32(1, MAX32(xmax, ymax)))-11;
    if (shift>0)
    {
-      for (j=0;j<len>>2;j++)
+      for (j=0;j<quarter_len;j++)
          x_lp4[j] = SHR16(x_lp4[j], shift);
-      for (j=0;j<lag>>2;j++)
+      for (j=0;j<quarter_lag;j++)
          y_lp4[j] = SHR16(y_lp4[j], shift);
       /* Use double the shift for a MAC */
       shift *= 2;
@@ -326,9 +342,9 @@ void rnn_pitch_search(const opus_val16 *x_lp, opus_val16 *y,
 #ifdef FIXED_POINT
    maxcorr =
 #endif
-   rnn_pitch_xcorr(x_lp4, y_lp4, xcorr, len>>2, max_pitch>>2);
+   rnn_pitch_xcorr(x_lp4, y_lp4, xcorr, quarter_len, max_pitch>>2);
 
-   find_best_pitch(xcorr, y_lp4, len>>2, max_pitch>>2, best_pitch
+   find_best_pitch(xcorr, y_lp4, quarter_len, max_pitch>>2, best_pitch
 #ifdef FIXED_POINT
                    , 0, maxcorr
 #endif
@@ -338,7 +354,7 @@ void rnn_pitch_search(const opus_val16 *x_lp, opus_val16 *y,
 #ifdef FIXED_POINT
    maxcorr=1;
 #endif
-   for (i=0;i<max_pitch>>1;i++)
+   for (i=0;i<half_max_pitch;i++)
    {
       opus_val32 sum;
       xcorr[i] = 0;
@@ -356,7 +372,7 @@ void rnn_pitch_search(const opus_val16 *x_lp, opus_val16 *y,
       maxcorr = MAX32(maxcorr, sum);
 #endif
    }
-   find_best_pitch(xcorr, y, len>>1, max_pitch>>1, best_pitch
+   find_best_pitch(xcorr, y, len>>1, half_max_pitch, best_pitch
 #ifdef FIXED_POINT
                    , shift+1, maxcorr
 #endif
@@ -379,6 +395,10 @@ void rnn_pitch_search(const opus_val16 *x_lp, opus_val16 *y,
       offset = 0;
    }
    *pitch = 2*best_pitch[0]-offset;
+
+   rnnoise_free(x_lp4);
+   rnnoise_free(y_lp4);
+   rnnoise_free(xcorr);
 }
 
 #ifdef FIXED_POINT
@@ -426,6 +446,7 @@ opus_val16 rnn_remove_doubling(opus_val16 *x, int maxperiod, int minperiod,
    opus_val32 xy,xx,yy,xy2;
    opus_val32 xcorr[3];
    opus_val32 best_xy, best_yy;
+   opus_val32 *yy_lookup;
    int offset;
    int minperiod0;
 
@@ -440,7 +461,10 @@ opus_val16 rnn_remove_doubling(opus_val16 *x, int maxperiod, int minperiod,
       *T0_=maxperiod-1;
 
    T = T0 = *T0_;
-   opus_val32 yy_lookup[maxperiod+1];
+   yy_lookup = (opus_val32 *)rnnoise_alloc((size_t)(maxperiod + 1) * sizeof(opus_val32));
+   if (yy_lookup == NULL) {
+      return 0;
+   }
    dual_inner_prod(x, x, x-T0, N, &xx, &xy);
    yy_lookup[0] = xx;
    yy=xx;
@@ -519,5 +543,6 @@ opus_val16 rnn_remove_doubling(opus_val16 *x, int maxperiod, int minperiod,
 
    if (*T0_<minperiod0)
       *T0_=minperiod0;
+   rnnoise_free(yy_lookup);
    return pg;
 }

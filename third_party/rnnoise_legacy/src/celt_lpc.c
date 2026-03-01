@@ -101,9 +101,13 @@ int rnn_autocorr(
    int fastN=n-lag;
    int shift;
    const opus_val16 *xptr;
-   opus_val16 xx[n];
+   opus_val16 *xx;
    celt_assert(n>0);
    celt_assert(overlap>=0);
+   xx = (opus_val16 *)rnnoise_alloc((size_t)n * sizeof(opus_val16));
+   if (xx == NULL) {
+      return 0;
+   }
    if (overlap == 0)
    {
       xptr = x;
@@ -168,5 +172,6 @@ int rnn_autocorr(
    }
 #endif
 
+   rnnoise_free(xx);
    return shift;
 }

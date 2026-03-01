@@ -563,6 +563,44 @@ void FlutterWebRTC::HandleMethodCall(
     audioTrack->SetVolume(volume.value());
 
     result->Success();
+  } else if (method_call.method_name().compare(
+                 "isLocalNoiseSuppressionAvailable") == 0) {
+    result->Success(
+        EncodableValue(IsLocalNoiseSuppressionAvailable()));
+  } else if (method_call.method_name().compare(
+                 "isLocalNoiseSuppressionEnabled") == 0) {
+    result->Success(
+        EncodableValue(IsLocalNoiseSuppressionEnabled()));
+  } else if (method_call.method_name().compare(
+                 "setLocalNoiseSuppressionEnabled") == 0) {
+    if (!method_call.arguments()) {
+      result->Error("Bad Arguments", "setLocalNoiseSuppressionEnabled() Null arguments received");
+      return;
+    }
+
+    const EncodableMap params = GetValue<EncodableMap>(*method_call.arguments());
+    SetLocalNoiseSuppressionEnabled(findBoolean(params, "value"));
+    result->Success();
+  } else if (method_call.method_name().compare(
+                 "setLocalNoiseSuppressionStrength") == 0) {
+    if (!method_call.arguments()) {
+      result->Error("Bad Arguments", "setLocalNoiseSuppressionStrength() Null arguments received");
+      return;
+    }
+
+    const EncodableMap params = GetValue<EncodableMap>(*method_call.arguments());
+    SetLocalNoiseSuppressionStrength(findInt(params, "value"));
+    result->Success();
+  } else if (method_call.method_name().compare(
+                 "setLocalVoiceFocusEnabled") == 0) {
+    if (!method_call.arguments()) {
+      result->Error("Bad Arguments", "setLocalVoiceFocusEnabled() Null arguments received");
+      return;
+    }
+
+    const EncodableMap params = GetValue<EncodableMap>(*method_call.arguments());
+    SetLocalVoiceFocusEnabled(findBoolean(params, "value"));
+    result->Success();
   } else if (method_call.method_name().compare("getLocalDescription") == 0) {
     if (!method_call.arguments()) {
       result->Error("Bad Arguments", "Null constraints arguments received");

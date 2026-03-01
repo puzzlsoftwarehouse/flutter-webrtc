@@ -4,6 +4,9 @@
 #include "flutter_peerconnection.h"
 
 #include "helper.h"
+#if defined(_WIN32)
+#include "local_noise_suppression_processor.h"
+#endif
 
 namespace flutter_webrtc_plugin {
 
@@ -20,15 +23,75 @@ FlutterWebRTCBase::FlutterWebRTCBase(BinaryMessenger* messenger,
   video_device_ = factory_->GetVideoDevice();
   desktop_device_ = factory_->GetDesktopDevice();
   audio_processing_ = factory_->GetAudioProcessing();
+#if defined(_WIN32)
+  if (audio_processing_) {
+    local_noise_suppression_available_ = true;
+    local_noise_suppression_processor_ =
+        std::make_unique<LocalNoiseSuppressionProcessor>();
+    audio_processing_->SetCapturePostProcessing(
+        local_noise_suppression_processor_.get());
+    ApplyLocalNoiseSuppressionSettings();
+  }
+#endif
   event_channel_ = EventChannelProxy::Create(messenger_, task_runner_, kEventChannelName);
 }
 
 FlutterWebRTCBase::~FlutterWebRTCBase() {
+#if defined(_WIN32)
+  if (audio_processing_) {
+    audio_processing_->SetCapturePostProcessing(nullptr);
+  }
+  local_noise_suppression_processor_.reset();
+#endif
   LibWebRTC::Terminate();
 }
 
 EventChannelProxy* FlutterWebRTCBase::event_channel() {
   return event_channel_ ? event_channel_.get() : nullptr;
+}
+
+bool FlutterWebRTCBase::IsLocalNoiseSuppressionAvailable() const {
+  return local_noise_suppression_available_;
+}
+
+bool FlutterWebRTCBase::IsLocalNoiseSuppressionEnabled() const {
+  return local_noise_suppression_enabled_;
+}
+
+void FlutterWebRTCBase::SetLocalNoiseSuppressionEnabled(bool enabled) {
+  local_noise_suppression_enabled_ = enabled;
+  ApplyLocalNoiseSuppressionSettings();
+}
+
+void FlutterWebRTCBase::SetLocalNoiseSuppressionStrength(int strength) {
+  if (strength < 0) {
+    strength = 0;
+  } else if (strength > 2) {
+    strength = 2;
+  }
+  local_noise_suppression_strength_ = strength;
+  ApplyLocalNoiseSuppressionSettings();
+}
+
+void FlutterWebRTCBase::SetLocalVoiceFocusEnabled(bool enabled) {
+  local_voice_focus_enabled_ = enabled;
+  ApplyLocalNoiseSuppressionSettings();
+}
+
+void FlutterWebRTCBase::ApplyLocalNoiseSuppressionSettings() {
+#if defined(_WIN32)
+  if (!local_noise_suppression_processor_) {
+    return;
+  }
+
+  local_noise_suppression_processor_->set_enabled(
+      local_noise_suppression_enabled_);
+  local_noise_suppression_processor_->set_strength(
+      static_cast<LocalNoiseSuppressionProcessor::Strength>(
+          local_noise_suppression_strength_));
+  local_noise_suppression_processor_->set_voice_focus_enabled(
+      local_voice_focus_enabled_);
+#endif
 }
 
 std::string FlutterWebRTCBase::GenerateUUID() {

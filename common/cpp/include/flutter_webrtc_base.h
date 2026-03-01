@@ -29,6 +29,9 @@ using namespace libwebrtc;
 class FlutterVideoRenderer;
 class FlutterRTCDataChannelObserver;
 class FlutterPeerConnectionObserver;
+#if defined(_WIN32)
+class LocalNoiseSuppressionProcessor;
+#endif
 
 class FlutterWebRTCBase {
  public:
@@ -85,6 +88,11 @@ class FlutterWebRTCBase {
 
   EventChannelProxy* event_channel();
 
+  bool IsLocalNoiseSuppressionAvailable() const;
+  bool IsLocalNoiseSuppressionEnabled() const;
+  void SetLocalNoiseSuppressionEnabled(bool enabled);
+  void SetLocalNoiseSuppressionStrength(int strength);
+  void SetLocalVoiceFocusEnabled(bool enabled);
 
   libwebrtc::scoped_refptr<libwebrtc::RTCRtpSender> GetRtpSenderById(
       RTCPeerConnection* pc,
@@ -101,6 +109,8 @@ class FlutterWebRTCBase {
 
   bool CreateIceServers(const EncodableList& iceServersArray,
                         IceServer* ice_servers);
+
+  void ApplyLocalNoiseSuppressionSettings();
 
  protected:
   scoped_refptr<RTCPeerConnectionFactory> factory_;
@@ -129,6 +139,13 @@ class FlutterWebRTCBase {
   TaskRunner *task_runner_;
   TextureRegistrar* textures_;
   std::unique_ptr<EventChannelProxy> event_channel_;
+  bool local_noise_suppression_available_ = false;
+  bool local_noise_suppression_enabled_ = false;
+  int local_noise_suppression_strength_ = 1;
+  bool local_voice_focus_enabled_ = false;
+#if defined(_WIN32)
+  std::unique_ptr<LocalNoiseSuppressionProcessor> local_noise_suppression_processor_;
+#endif
 };
 
 }  // namespace flutter_webrtc_plugin
