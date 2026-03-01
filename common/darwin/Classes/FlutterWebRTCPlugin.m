@@ -1684,6 +1684,22 @@ static FlutterWebRTCPlugin *sharedSingleton;
       RTCAudioDeviceModule* adm = _peerConnectionFactory.audioDeviceModule;
       NSNumber* admResult = [NSNumber numberWithBool:adm.isVoiceProcessingEnabled];
       result(admResult);
+    } else if ([@"isLocalNoiseSuppressionAvailable" isEqualToString:call.method]) {
+      result([NSNumber numberWithBool:_audioManager.isLocalNoiseSuppressionAvailable]);
+    } else if ([@"isLocalNoiseSuppressionEnabled" isEqualToString:call.method]) {
+      result([NSNumber numberWithBool:_audioManager.isLocalNoiseSuppressionEnabled]);
+    } else if ([@"setLocalNoiseSuppressionEnabled" isEqualToString:call.method]) {
+      NSNumber* value = call.arguments[@"value"];
+      [_audioManager setLocalNoiseSuppressionEnabled:value.boolValue];
+      result(nil);
+    } else if ([@"setLocalNoiseSuppressionStrength" isEqualToString:call.method]) {
+      NSNumber* value = call.arguments[@"value"];
+      [_audioManager setLocalNoiseSuppressionStrength:value.integerValue];
+      result(nil);
+    } else if ([@"setLocalVoiceFocusEnabled" isEqualToString:call.method]) {
+      NSNumber* value = call.arguments[@"value"];
+      [_audioManager setLocalVoiceFocusEnabled:value.boolValue];
+      result(nil);
     } else if ([@"isVoiceProcessingBypassed" isEqualToString:call.method]) {
       RTCAudioDeviceModule* adm = _peerConnectionFactory.audioDeviceModule;
       NSNumber* admResult = [NSNumber numberWithBool:adm.isVoiceProcessingBypassed];

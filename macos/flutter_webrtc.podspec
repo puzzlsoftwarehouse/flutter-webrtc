@@ -13,9 +13,17 @@ A new flutter plugin project.
   s.author           = { 'CloudWebRTC' => 'duanweiwei1982@gmail.com' }
   s.source           = { :path => '.' }
   s.source_files     = ['Classes/**/*']
+  s.preserve_paths   = [
+    'third_party/rnnoise/include/*.h',
+    'third_party/rnnoise/src/*',
+    'third_party/rnnoise_legacy/src/*'
+  ]
+  s.pod_target_xcconfig = {
+    'HEADER_SEARCH_PATHS' => '"${PODS_TARGET_SRCROOT}/third_party/rnnoise/include" "${PODS_TARGET_SRCROOT}/third_party/rnnoise/src" "${PODS_TARGET_SRCROOT}/third_party/rnnoise_legacy/src"'
+  }
 
   s.dependency 'FlutterMacOS'
   s.weak_frameworks = 'ScreenCaptureKit'
   s.dependency 'WebRTC-SDK', '137.7151.12'
-  s.osx.deployment_target = '10.15'
+  s.osx.deployment_target = '14.0'
 end
